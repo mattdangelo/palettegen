@@ -74,6 +74,27 @@ void check_header_dimensions(const std::uint8_t* d, std::size_t n, std::uint64_t
     }
 }
 
+// stb_image grows its IDAT buffer to whatever length each chunk header claims
+// (up to 2^30 bytes, then doubles) before checking that the data is actually
+// there, so a ~70-byte PNG can make it allocate gigabytes. Reject any chunk that
+// claims to extend past the end of the input; the IDAT buffer is then bounded
+// by the input size, which callers already cap (max_bytes).
+void check_png_chunks(const std::uint8_t* d, std::size_t n) {
+    static const std::uint8_t kPngSig[8] = {0x89, 'P', 'N', 'G', '\r', '\n', 0x1a, '\n'};
+    if (n < 8 || std::memcmp(d, kPngSig, 8) != 0) return;
+
+    std::size_t pos = 8;
+    while (n - pos >= 8) {  // length (4) + type (4); shorter tails are left to stb to reject
+        const std::uint64_t length = be32(d + pos);
+        if (length + 12 > n - pos) {  // + length, type and CRC fields
+            throw DecodeError("corrupt PNG: chunk length extends past the end of the data");
+        }
+        const bool iend = std::memcmp(d + pos + 4, "IEND", 4) == 0;
+        pos += static_cast<std::size_t>(length) + 12;
+        if (iend) break;
+    }
+}
+
 bool is_webp(const std::uint8_t* d, std::size_t n) {
     return n >= 12 && std::memcmp(d, "RIFF", 4) == 0 && std::memcmp(d + 8, "WEBP", 4) == 0;
 }
@@ -123,6 +144,7 @@ Image decode(const std::uint8_t* data, std::size_t size, std::uint64_t max_pixel
     }
 
     check_header_dimensions(data, size, max_pixels);
+    check_png_chunks(data, size);
 
     const int len = static_cast<int>(size);
     int w = 0, h = 0, channels = 0;
