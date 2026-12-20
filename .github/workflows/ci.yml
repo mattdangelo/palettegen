@@ -101,12 +101,67 @@ jobs:
             timeout-*
             oom-*
 
+  # WebAssembly build of the same C++ core (the npm package in wasm/). Checks it
+  # gives exactly the same palettes as the Ruby gem on every fixture.
+  wasm:
+    name: WebAssembly
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: ruby/setup-ruby@v1
+        with:
+          ruby-version: "3.4"
+          bundler-cache: true
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Check npm and gem versions match
+        run: |
+          gem_version=$(ruby -r ./lib/palettegen/version -e 'print Palettegen::VERSION')
+          npm_version=$(node -p 'require("./wasm/package.json").version')
+          if [ "$gem_version" != "$npm_version" ]; then
+            echo "::error::wasm/package.json version ($npm_version) does not match Palettegen::VERSION ($gem_version)."
+            exit 1
+          fi
+
+      - name: Build wasm (Emscripten in Docker)
+        run: docker run --rm -v "$PWD":/src -w /src emscripten/emsdk:4.0.10 wasm/build.sh
+
+      - name: Record the gem's palettes for every fixture
+        run: |
+          bundle exec rake compile
+          bundle exec ruby test/parity_dump.rb "$RUNNER_TEMP/parity.json"
+
+      - name: Test (including parity with the gem)
+        working-directory: wasm
+        env:
+          PALETTEGEN_PARITY_JSON: ${{ runner.temp }}/parity.json
+        run: npm test
+
+      # Install the packed tarball like a user would, then use it from outside the repo.
+      - name: Pack, install and smoke test
+        run: |
+          (cd wasm && npm pack --pack-destination "$RUNNER_TEMP")
+          cd "$RUNNER_TEMP"
+          npm init -y >/dev/null
+          npm install ./palettegen-*.tgz
+          node --input-type=module -e '
+            import { readFileSync } from "node:fs";
+            import { fromBytes } from "palettegen";
+            const hex = (await fromBytes(readFileSync(process.argv[1]), { colors: 3 })).hex;
+            if (JSON.stringify(hex) !== JSON.stringify(["#00ff00"])) throw new Error("unexpected palette " + hex);
+            console.log("palettegen (npm):", hex);
+          ' "$GITHUB_WORKSPACE/test/fixtures/green.png"
+
   # Single, stable status check for branch protection: passes only if every
   # job above passed, so the required check doesn't change with the matrix.
   ci-passed:
     name: CI passed
     if: always()
-    needs: [test, fuzz]
+    needs: [test, fuzz, wasm]
     runs-on: ubuntu-latest
     steps:
       - name: Check job results

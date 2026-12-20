@@ -1,13 +1,15 @@
 name: Release
 
-# Push a tag like v0.2.0 (matching lib/palettegen/version.rb) to build the gem
-# and publish it as a GitHub Release with auto-generated notes.
+# Push a tag like v0.2.0 (matching lib/palettegen/version.rb and
+# wasm/package.json) to build the gem and the npm package and publish them as a
+# GitHub Release with auto-generated notes.
 on:
   push:
     tags: ["v*"]
 
 permissions:
   contents: write
+  id-token: write # npm trusted publishing (provenance)
 
 jobs:
   release:
@@ -49,8 +51,43 @@ jobs:
             puts "palettegen #{Palettegen::VERSION}: #{hex.inspect}"
           ' "$GITHUB_WORKSPACE/test/fixtures/green.png"
 
+      # --- npm package (WebAssembly build of the same core) ---
+
+      - uses: actions/setup-node@v4
+        with:
+          # Node 24 ships npm 11, which supports trusted publishing (OIDC).
+          node-version: 24
+          registry-url: https://registry.npmjs.org
+
+      - name: Check tag matches npm version
+        run: |
+          version=$(node -p 'require("./wasm/package.json").version')
+          if [ "v$version" != "$GITHUB_REF_NAME" ]; then
+            echo "::error::Tag $GITHUB_REF_NAME does not match wasm/package.json version ($version). Bump it first."
+            exit 1
+          fi
+
+      - name: Build wasm (Emscripten in Docker)
+        run: docker run --rm -v "$PWD":/src -w /src emscripten/emsdk:4.0.10 wasm/build.sh
+
+      - name: Test wasm (including parity with the gem)
+        run: |
+          bundle exec ruby test/parity_dump.rb "$RUNNER_TEMP/parity.json"
+          PALETTEGEN_PARITY_JSON="$RUNNER_TEMP/parity.json" npm test --prefix wasm
+
+      - name: Pack npm package
+        run: (cd wasm && npm pack --pack-destination "$GITHUB_WORKSPACE/pkg")
+
       - name: Publish GitHub Release
         uses: softprops/action-gh-release@v3
         with:
-          files: pkg/palettegen-*.gem
+          files: |
+            pkg/palettegen-*.gem
+            pkg/palettegen-*.tgz
           generate_release_notes: true
+
+      # Opt-in: set the repository variable NPM_PUBLISH to "true" once npm trusted
+      # publishing is configured for this repo (see README, "Releasing").
+      - name: Publish to npm
+        if: vars.NPM_PUBLISH == 'true'
+        run: npm publish pkg/palettegen-*.tgz --provenance --access public
