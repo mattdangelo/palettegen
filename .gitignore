@@ -8,3 +8,8 @@
 /lib/palettegen/*.bundle
 /Gemfile.lock
 /.idea/
+/wasm/dist/
+/wasm/node_modules/
+/wasm/README.md
+/wasm/LICENSE
+/wasm/*.tgz

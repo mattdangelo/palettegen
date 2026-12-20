@@ -1,9 +1,18 @@
 # palettegen
 
-Extract a colour palette (2–10 colours) from an image with k-means clustering,
-implemented as a native C++ extension. No ImageMagick or OpenCV needed.
+Extract a colour palette (2–10 colours) from an image with k-means clustering.
+No ImageMagick or OpenCV needed.
 
-## Usage
+One C++ core, two packages:
+
+* **Ruby gem**: a native extension (see [Ruby](#ruby)).
+* **npm package**: the same core compiled to WebAssembly, for browsers, web
+  workers and Node.js (see [JavaScript](#javascript)).
+
+Both run identical code, so the same image and options give the same palette in
+either. CI checks this on every fixture.
+
+## Ruby
 
 ```ruby
 require "palettegen"
@@ -30,31 +39,74 @@ palette.save("palette.png") # format picked from the extension
 Palettegen.from_blob(params[:image].read, colors: 4).hex
 ```
 
-### Options
+## JavaScript
 
-| option            | default | |
-|-------------------|---------|---|
-| `colors`          | `5`     | 2..10. Fewer are returned if the image has fewer distinct colours (you never get duplicates). |
-| `color_space`     | `:lab`  | `:lab` clusters perceptually (CIELAB); `:rgb` clusters in raw sRGB. |
-| `seed`            | `0`     | Results are deterministic: the same image and seed always give the same palette. |
-| `max_samples`     | `250_000` | Large images are sampled down to this many pixels. |
-| `alpha_threshold` | `128`   | Pixels more transparent than this (0..255) are ignored. |
-| `max_bytes`       | 50 MB   | Input larger than this is rejected (`from_file` checks the file size before reading it). |
-| `max_pixels`      | `50_000_000` | Images whose width × height exceed this are rejected from the header, before any pixels are decoded. |
+```sh
+npm install palettegen
+```
 
-Palette image options: `square:` (pixels per swatch, default 100) and
-`quality:` (JPEG, default 95).
+```js
+import { fromBytes, fromImage, fromPixels } from "palettegen";
 
-### Errors
+// Browser: a File/Blob (e.g. from <input type="file">), <img>, ImageBitmap or canvas.
+// Any format the browser can decode works, including WebP and AVIF.
+const palette = await fromImage(input.files[0], { colors: 5 });
+palette.hex;                 // => ["#2b3a4f", "#d9c8a1", ...]
+palette.colors[0];           // => Color { r: 43, g: 58, b: 79, share: 0.413 }
+palette.colors[0].hex;       // => "#2b3a4f"
+await palette.toPng();       // => Uint8Array (PNG strip of squares)
+await palette.toJpeg({ square: 80, quality: 90 });
 
-* `ArgumentError`: invalid options (e.g. `colors: 12`)
-* `Palettegen::ImageTooLargeError`: input over `max_bytes` or `max_pixels` (a subclass of `DecodeError`)
-* `Palettegen::DecodeError`: corrupt or unsupported image data
-* `Palettegen::Error`: other failures (e.g. a fully transparent image)
+// Node or browser: encoded JPEG/PNG/GIF/BMP bytes, decoded by the same decoder
+// as the gem, so results match it exactly.
+import { readFile } from "node:fs/promises";
+(await fromBytes(await readFile("photo.jpg"), { colors: 5 })).hex;
 
-All of these inherit from `Palettegen::Error` except `ArgumentError`.
+// Raw RGBA pixels, e.g. an ImageData from a canvas.
+(await fromPixels(ctx.getImageData(0, 0, w, h))).hex;
+```
 
-### Untrusted input
+The WebAssembly module (about 250 KB, embedded in the package's JS file so
+bundlers need no extra config) loads on the first call. Call `await init()` to
+load it earlier. Everything runs on the user's device; nothing is uploaded.
+
+`fromImage` lets the browser decode the image, which may colour-manage it, so
+its palette can differ very slightly from `fromBytes` on the same file. Use
+`fromBytes` when you need results that match the gem exactly.
+
+TypeScript types are included.
+
+## Options
+
+The options are the same in both packages: snake_case in Ruby, camelCase in JavaScript.
+
+| Ruby              | JavaScript       | default | |
+|-------------------|------------------|---------|---|
+| `colors`          | `colors`         | `5`     | 2..10. Fewer are returned if the image has fewer distinct colours (you never get duplicates). |
+| `color_space`     | `colorSpace`     | `:lab` / `"lab"` | `lab` clusters perceptually (CIELAB); `rgb` clusters in raw sRGB. |
+| `seed`            | `seed`           | `0`     | Results are deterministic: the same image and seed always give the same palette. |
+| `max_samples`     | `maxSamples`     | `250_000` | Large images are sampled down to this many pixels. |
+| `alpha_threshold` | `alphaThreshold` | `128`   | Pixels more transparent than this (0..255) are ignored. |
+| `max_bytes`       | `maxBytes`       | 50 MB   | Input larger than this is rejected (`from_file` checks the file size before reading it). |
+| `max_pixels`      | `maxPixels`      | `50_000_000` | Images whose width × height exceed this are rejected from the header, before any pixels are decoded. |
+
+Palette image options: `square` (pixels per swatch, default 100) and
+`quality` (JPEG, default 95).
+
+## Errors
+
+| Ruby | JavaScript | When |
+|------|------------|------|
+| `ArgumentError` | `TypeError` / `RangeError` | Invalid options (e.g. `colors: 12`) |
+| `Palettegen::ImageTooLargeError` | `ImageTooLargeError` | Input over `max_bytes` or `max_pixels` (a subclass of `DecodeError`) |
+| `Palettegen::DecodeError` | `DecodeError` | Corrupt or unsupported image data |
+| `Palettegen::Error` | `PalettegenError` | Other failures (e.g. a fully transparent image) |
+
+In both packages, everything except invalid options inherits from the base
+error class (`Palettegen::Error` / `PalettegenError`). In JavaScript the
+functions are async, so errors arrive as rejected promises.
+
+## Untrusted input
 
 The defaults are meant to be safe for user uploads:
 
@@ -63,8 +115,11 @@ The defaults are meant to be safe for user uploads:
   `max_bytes + 4 × max_pixels` (about 250 MB with the defaults); lower the limits
   if many extractions run at once on a small server.
 * Only the JPEG, PNG, GIF and BMP decoders (and WebP, if enabled) are compiled in.
-* Clustering checks for interrupts, so `Timeout.timeout`, `Thread#raise` and
-  Ctrl-C stop a long extraction promptly.
+* Ruby: clustering checks for interrupts, so `Timeout.timeout`, `Thread#raise`
+  and Ctrl-C stop a long extraction promptly.
+* JavaScript: extraction runs synchronously on the calling thread once the
+  module is loaded. For large images in a browser, call it from a web worker to
+  keep the page responsive.
 
 ```ruby
 begin
@@ -89,6 +144,10 @@ is installed (`apt install libwebp-dev`, `brew install webp`,
 TIFF, HEIC, AVIF, TGA, PSD and HDR aren't supported directly. Convert them first (e.g. with
 `ruby-vips`) and pass the PNG bytes to `from_blob`.
 
+In JavaScript, `fromBytes` supports the same formats except WebP (the wasm build
+doesn't include libwebp). In a browser, `fromImage` accepts anything the browser
+can decode, WebP and AVIF included.
+
 Images over `max_pixels` (50 megapixels by default) are rejected to protect
 servers from decompression bombs.
 
@@ -103,12 +162,33 @@ servers from decompression bombs.
    clusters are re-seeded instead of left dead.
 5. Centroids are converted back to sRGB and sorted by how much of the image they cover.
 
-Clustering runs without Ruby's GVL, so it runs in parallel under Puma or Sidekiq
-threads, and it can be interrupted (e.g. by `Timeout`).
+In Ruby, clustering runs without the GVL, so it runs in parallel under Puma or
+Sidekiq threads, and it can be interrupted (e.g. by `Timeout`).
 
 ## Development
 
-### Prerequisites
+### Repository layout
+
+```
+ext/palettegen/      C++ core, shared by both packages
+  palettegen.hpp       core API (no Ruby or JS dependencies)
+  kmeans.cpp           sampling and clustering
+  image_io.cpp         decoding and palette-strip encoding (vendored stb)
+  palettegen_ext.cpp   Ruby binding (the only Ruby-facing C++ file)
+lib/                 Ruby API (Palettegen, Palette, Color)
+test/                Ruby tests, shared image fixtures, parity_dump.rb
+wasm/                npm package
+  src/binding.cpp      WebAssembly binding (the only JS-facing C++ file)
+  index.js, index.d.ts JavaScript API and types
+  build.sh             Emscripten build
+  test/                JavaScript tests
+fuzz/                libFuzzer harness for the C++ core
+```
+
+A fix to the core lands in both packages. The gem and the npm package always
+share a version number and are released together from the same tag.
+
+### Ruby gem
 
 You need Ruby (>= 3.0) **and a C/C++ toolchain**, since the gem compiles a native
 extension.
@@ -121,7 +201,7 @@ extension.
 
 Verify with `ruby -v` and `gem -v`.
 
-### Build
+Build:
 
 ```sh
 bin/build            # macOS / Linux
@@ -139,8 +219,53 @@ bundle exec rake compile    # just compile the native extension
 gem install pkg/palettegen-<version>.gem   # install the built gem locally
 ```
 
-The C++ core (`ext/palettegen/palettegen.hpp`, `kmeans.cpp`, `image_io.cpp`) has
-no Ruby dependency. `palettegen_ext.cpp` is the only Ruby-facing file.
+### npm package (WebAssembly)
+
+You need Node.js (>= 22 to run the tests) and either
+[Emscripten](https://emscripten.org/docs/getting_started/downloads.html) or Docker.
+
+```sh
+wasm/build.sh        # with Emscripten (emcc) on PATH
+# or, with Docker (any OS):
+docker run --rm -v "$PWD":/src -w /src emscripten/emsdk:4.0.10 wasm/build.sh
+
+cd wasm
+npm test             # run the JavaScript tests
+npm pack             # package palettegen-<version>.tgz
+```
+
+The build writes `wasm/dist/palettegen.mjs`, with the `.wasm` embedded.
+
+To check the npm package against the gem locally (CI does this on every push),
+record the gem's palettes and point the tests at them:
+
+```sh
+bundle exec rake compile
+bundle exec ruby test/parity_dump.rb tmp/parity.json
+PALETTEGEN_PARITY_JSON=../tmp/parity.json npm test --prefix wasm
+```
+
+### Releasing
+
+1. Bump the version in **both** `lib/palettegen/version.rb` and
+   `wasm/package.json` (CI fails if they differ).
+2. Merge to `main`, then push a matching tag, e.g. `git tag v0.2.0 && git push origin v0.2.0`.
+
+The release workflow builds and tests both packages, then attaches
+`palettegen-<version>.gem` and `palettegen-<version>.tgz` to a GitHub Release.
+
+Publishing to npm is opt-in. The first version has to be published by hand
+(`npm publish` from `wasm/` after building). After that, set up
+[trusted publishing](https://docs.npmjs.com/trusted-publishers) for this repo
+and the `release.yml` workflow on npmjs.com, then set the repository variable
+`NPM_PUBLISH` to `true`. Releases then publish to npm automatically, with
+provenance and no stored token.
+
+Until then, you can install a release straight from GitHub:
+
+```sh
+npm install https://github.com/mattdangelo/palettegen/releases/download/v<version>/palettegen-<version>.tgz
+```
 
 ## License
 

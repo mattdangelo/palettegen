@@ -1,0 +1,33 @@
+{
+  "name": "palettegen",
+  "version": "0.1.1",
+  "description": "Fast k-means colour palette extraction from images (WebAssembly build of the palettegen C++ core)",
+  "keywords": ["palette", "color", "colour", "k-means", "image", "wasm", "webassembly"],
+  "license": "MIT",
+  "author": "Matt D'Angelo",
+  "homepage": "https://github.com/mattdangelo/palettegen",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/mattdangelo/palettegen.git",
+    "directory": "wasm"
+  },
+  "bugs": "https://github.com/mattdangelo/palettegen/issues",
+  "type": "module",
+  "exports": {
+    ".": {
+      "types": "./index.d.ts",
+      "default": "./index.js"
+    }
+  },
+  "types": "./index.d.ts",
+  "sideEffects": false,
+  "files": ["index.js", "index.d.ts", "dist/palettegen.mjs", "README.md", "LICENSE"],
+  "engines": {
+    "node": ">=18"
+  },
+  "scripts": {
+    "build": "bash build.sh",
+    "test": "node --test test/*.test.mjs",
+    "prepack": "node -e \"for (const f of ['README.md', 'LICENSE']) require('fs').copyFileSync('../' + f, f)\""
+  }
+}
