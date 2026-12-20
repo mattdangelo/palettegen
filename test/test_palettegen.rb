@@ -204,6 +204,20 @@ class TestPalettegen < Minitest::Test
 
   # --- Robustness -----------------------------------------------------------
 
+  # Found by the CI fuzzer: a 70-byte PNG whose second IDAT chunk claims to be
+  # ~1 GB. stb_image would allocate that before noticing the data is missing.
+  def test_png_chunk_length_past_end_is_rejected_before_allocating
+    blob = "iVBORw0KGgoAAAANSUhEUgAAAAoAAAAMCAYAAABbayygAAAAIElEQVQoUywN0MBci594gRJIqIzKhBpCwEKUwExkYAAASGsk/Qmfh05AAAAASURBVK5CYII=".unpack1("m")
+    error = assert_raises(Palettegen::DecodeError) { extract(blob, colors: 2) }
+    assert_match(/chunk length/, error.message)
+
+    # Same for a well-formed PNG whose IDAT length is inflated.
+    good = png(*stripes([RED, BLUE]))
+    bad = good.dup
+    bad[good.index("IDAT") - 4, 4] = [0x7fff_ffff].pack("N")
+    assert_raises(Palettegen::DecodeError) { extract(bad, colors: 2) }
+  end
+
   # Random corruption of valid images must only ever raise Palettegen::Error
   # (never crash). Most useful in CI's AddressSanitizer job.
   def test_corrupted_inputs_fail_cleanly
