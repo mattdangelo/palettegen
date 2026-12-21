@@ -80,6 +80,11 @@ test("corrupt data raises DecodeError", async () => {
   await assert.rejects(fromBytes(new Uint8Array([1, 2, 3, 4])), DecodeError);
 });
 
+test("WebP bytes raise a DecodeError that points to fromImage", async () => {
+  const webp = new TextEncoder().encode("RIFF\0\0\0\0WEBPVP8 ");
+  await assert.rejects(fromBytes(webp), (e) => e instanceof DecodeError && /fromImage/.test(e.message));
+});
+
 test("limits raise ImageTooLargeError", async () => {
   await assert.rejects(fromBytes(fixture("apple.png"), { maxBytes: 10 }), ImageTooLargeError);
   await assert.rejects(fromBytes(fixture("apple.png"), { maxPixels: 10 }), ImageTooLargeError);
