@@ -147,14 +147,23 @@ jobs:
           (cd wasm && npm pack --pack-destination "$RUNNER_TEMP")
           cd "$RUNNER_TEMP"
           npm init -y >/dev/null
-          npm install ./palettegen-*.tgz
+          npm install ./mattdangelo-palettegen-*.tgz
           node --input-type=module -e '
             import { readFileSync } from "node:fs";
-            import { fromBytes } from "palettegen";
+            import { fromBytes } from "@mattdangelo/palettegen";
             const hex = (await fromBytes(readFileSync(process.argv[1]), { colors: 3 })).hex;
             if (JSON.stringify(hex) !== JSON.stringify(["#00ff00"])) throw new Error("unexpected palette " + hex);
             console.log("palettegen (npm):", hex);
           ' "$GITHUB_WORKSPACE/test/fixtures/green.png"
+
+      # Oldest version allowed by "engines" in wasm/package.json.
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 18
+
+      - name: Test on the oldest supported Node.js
+        working-directory: wasm
+        run: npm test
 
   # Single, stable status check for branch protection: passes only if every
   # job above passed, so the required check doesn't change with the matrix.

@@ -1,7 +1,7 @@
 // palettegen for JavaScript: the same C++ k-means core as the Ruby gem,
 // compiled to WebAssembly. Works in browsers, web workers and Node.js.
 //
-//   import { fromBytes, fromImage } from "palettegen";
+//   import { fromBytes, fromImage } from "@mattdangelo/palettegen";
 //
 //   (await fromBytes(pngBytes, { colors: 5 })).hex   // => ["#2b3a4f", ...]
 //   (await fromImage(fileInput.files[0])).hex        // browser: File, Blob, <img>, ImageBitmap, canvas

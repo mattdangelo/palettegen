@@ -139,7 +139,11 @@ Image decode(const std::uint8_t* data, std::size_t size, std::uint64_t max_pixel
 #ifdef PALETTEGEN_HAVE_WEBP
         return decode_webp(data, size, max_pixels);
 #else
+#ifdef __EMSCRIPTEN__
+        throw DecodeError("WebP is not supported by fromBytes (in a browser, use fromImage instead)");
+#else
         throw DecodeError("WebP support was not compiled in (install libwebp and reinstall the gem)");
+#endif
 #endif
     }
 

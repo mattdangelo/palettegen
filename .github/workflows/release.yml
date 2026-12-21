@@ -83,11 +83,11 @@ jobs:
         with:
           files: |
             pkg/palettegen-*.gem
-            pkg/palettegen-*.tgz
+            pkg/mattdangelo-palettegen-*.tgz
           generate_release_notes: true
 
       # Opt-in: set the repository variable NPM_PUBLISH to "true" once npm trusted
       # publishing is configured for this repo (see README, "Releasing").
       - name: Publish to npm
         if: vars.NPM_PUBLISH == 'true'
-        run: npm publish pkg/palettegen-*.tgz --provenance --access public
+        run: npm publish ./pkg/mattdangelo-palettegen-*.tgz --provenance --access public

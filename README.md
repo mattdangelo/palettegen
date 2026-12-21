@@ -6,7 +6,7 @@ No ImageMagick or OpenCV needed.
 One C++ core, two packages:
 
 * **Ruby gem**: a native extension (see [Ruby](#ruby)).
-* **npm package**: the same core compiled to WebAssembly, for browsers, web
+* **npm package** (`@mattdangelo/palettegen`): the same core compiled to WebAssembly, for browsers, web
   workers and Node.js (see [JavaScript](#javascript)).
 
 Both run identical code, so the same image and options give the same palette in
@@ -42,11 +42,11 @@ Palettegen.from_blob(params[:image].read, colors: 4).hex
 ## JavaScript
 
 ```sh
-npm install palettegen
+npm install @mattdangelo/palettegen
 ```
 
 ```js
-import { fromBytes, fromImage, fromPixels } from "palettegen";
+import { fromBytes, fromImage, fromPixels } from "@mattdangelo/palettegen";
 
 // Browser: a File/Blob (e.g. from <input type="file">), <img>, ImageBitmap or canvas.
 // Any format the browser can decode works, including WebP and AVIF.
@@ -88,7 +88,7 @@ The options are the same in both packages: snake_case in Ruby, camelCase in Java
 | `max_samples`     | `maxSamples`     | `250_000` | Large images are sampled down to this many pixels. |
 | `alpha_threshold` | `alphaThreshold` | `128`   | Pixels more transparent than this (0..255) are ignored. |
 | `max_bytes`       | `maxBytes`       | 50 MB   | Input larger than this is rejected (`from_file` checks the file size before reading it). |
-| `max_pixels`      | `maxPixels`      | `50_000_000` | Images whose width × height exceed this are rejected from the header, before any pixels are decoded. |
+| `max_pixels`      | `maxPixels`      | `50_000_000` | Images whose width × height exceed this are rejected from the header, before any pixels are decoded (`fromImage` can only check after the browser has decoded the image). |
 
 Palette image options: `square` (pixels per swatch, default 100) and
 `quality` (JPEG, default 95).
@@ -114,6 +114,8 @@ The defaults are meant to be safe for user uploads:
   be 500000 × 500000 never gets decoded. Peak memory per call is roughly
   `max_bytes + 4 × max_pixels` (about 250 MB with the defaults); lower the limits
   if many extractions run at once on a small server.
+* JavaScript: that header check applies to `fromBytes`. `fromImage` leaves decoding
+  to the browser, so `maxPixels` is only checked once the image is decoded.
 * Only the JPEG, PNG, GIF and BMP decoders (and WebP, if enabled) are compiled in.
 * Ruby: clustering checks for interrupts, so `Timeout.timeout`, `Thread#raise`
   and Ctrl-C stop a long extraction promptly.
@@ -231,7 +233,7 @@ docker run --rm -v "$PWD":/src -w /src emscripten/emsdk:4.0.10 wasm/build.sh
 
 cd wasm
 npm test             # run the JavaScript tests
-npm pack             # package palettegen-<version>.tgz
+npm pack             # package mattdangelo-palettegen-<version>.tgz
 ```
 
 The build writes `wasm/dist/palettegen.mjs`, with the `.wasm` embedded.
@@ -249,13 +251,15 @@ PALETTEGEN_PARITY_JSON=../tmp/parity.json npm test --prefix wasm
 
 1. Bump the version in **both** `lib/palettegen/version.rb` and
    `wasm/package.json` (CI fails if they differ).
-2. Merge to `main`, then push a matching tag, e.g. `git tag v0.2.0 && git push origin v0.2.0`.
+2. Merge to `main`, then push a matching tag, e.g. `git tag v0.2.1 && git push origin v0.2.1`.
 
 The release workflow builds and tests both packages, then attaches
-`palettegen-<version>.gem` and `palettegen-<version>.tgz` to a GitHub Release.
+`palettegen-<version>.gem` and `mattdangelo-palettegen-<version>.tgz` to a GitHub
+Release.
 
 Publishing to npm is opt-in. The first version has to be published by hand
-(`npm publish` from `wasm/` after building). After that, set up
+(download the `.tgz` from the GitHub Release, then run
+`npm publish ./mattdangelo-palettegen-<version>.tgz --access public`). After that, set up
 [trusted publishing](https://docs.npmjs.com/trusted-publishers) for this repo
 and the `release.yml` workflow on npmjs.com, then set the repository variable
 `NPM_PUBLISH` to `true`. Releases then publish to npm automatically, with
@@ -264,7 +268,7 @@ provenance and no stored token.
 Until then, you can install a release straight from GitHub:
 
 ```sh
-npm install https://github.com/mattdangelo/palettegen/releases/download/v<version>/palettegen-<version>.tgz
+npm install https://github.com/mattdangelo/palettegen/releases/download/v<version>/mattdangelo-palettegen-<version>.tgz
 ```
 
 ## License

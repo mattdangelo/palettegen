@@ -1,6 +1,6 @@
 {
-  "name": "palettegen",
-  "version": "0.2.0",
+  "name": "@mattdangelo/palettegen",
+  "version": "0.2.1",
   "description": "Fast k-means colour palette extraction from images (WebAssembly build of the palettegen C++ core)",
   "keywords": ["palette", "color", "colour", "k-means", "image", "wasm", "webassembly"],
   "license": "MIT",

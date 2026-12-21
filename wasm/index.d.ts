@@ -19,7 +19,7 @@ export interface Options {
   alphaThreshold?: number;
   /** Encoded input larger than this many bytes is rejected (default 50 MB). */
   maxBytes?: number;
-  /** Images whose width * height exceeds this are rejected before decoding (default 50 million). */
+  /** Images whose width * height exceeds this are rejected (default 50 million): before decoding in fromBytes, after it in fromImage. */
   maxPixels?: number;
 }
 
