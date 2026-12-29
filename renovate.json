@@ -1,0 +1,17 @@
+{
+  "$schema": "https://docs.renovatebot.com/renovate-schema.json",
+  "extends": [
+    "config:recommended",
+    "helpers:pinGitHubActionDigests"
+  ],
+  "reviewers": ["mattdangelo"],
+  "labels": ["dependencies"],
+
+  "packageRules": [
+    {
+      "matchDepTypes": ["devDependencies", "development"],
+      "groupName": "dev dependencies",
+      "automerge": false
+    }
+  ]
+}
