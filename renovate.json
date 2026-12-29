@@ -7,11 +7,34 @@
   "reviewers": ["mattdangelo"],
   "labels": ["dependencies"],
 
+  "customManagers": [
+    {
+      "customType": "regex",
+      "description": "Track the Emscripten image in docker run commands, and keep the documented ones in step",
+      "managerFilePatterns": ["/^\\.github/workflows/.+\\.ya?ml$/", "/^README\\.md$/", "/^wasm/build\\.sh$/"],
+      "matchStrings": [
+        "(?<depName>emscripten/emsdk):(?<currentValue>[\\d.]+)(?:@(?<currentDigest>sha256:[a-f0-9]{64}))?"
+      ],
+      "datasourceTemplate": "docker"
+    }
+  ],
+
   "packageRules": [
     {
       "matchDepTypes": ["devDependencies", "development"],
       "groupName": "dev dependencies",
       "automerge": false
+    },
+    {
+      "description": "CI's Node and Ruby versions are chosen by hand (e.g. Node 18 is the oldest supported version)",
+      "matchManagers": ["github-actions"],
+      "matchDepNames": ["node", "ruby"],
+      "enabled": false
+    },
+    {
+      "description": "minitest 6 needs Ruby 3.2+, but the gem supports 3.0",
+      "matchPackageNames": ["minitest"],
+      "allowedVersions": "<6"
     }
   ]
 }
