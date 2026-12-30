@@ -12,6 +12,13 @@
       "matchDepTypes": ["devDependencies", "development"],
       "groupName": "dev dependencies",
       "automerge": false
+    },
+    {
+      "description": "ci.yml tests on the oldest Node.js allowed by \"engines\" in wasm/package.json. Keep it in step with engines by hand, and update matchCurrentValue here when you do.",
+      "matchFileNames": [".github/workflows/ci.yml"],
+      "matchDepNames": ["node"],
+      "matchCurrentValue": "18",
+      "enabled": false
     }
   ]
 }
