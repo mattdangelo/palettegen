@@ -159,7 +159,7 @@ jobs:
       # Oldest version allowed by "engines" in wasm/package.json.
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
-          node-version: 26
+          node-version: 18
 
       - name: Test on the oldest supported Node.js
         working-directory: wasm
