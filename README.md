@@ -192,7 +192,7 @@ share a version number and are released together from the same tag.
 
 ### Ruby gem
 
-You need Ruby (>= 3.0) **and a C/C++ toolchain**, since the gem compiles a native
+You need Ruby (>= 3.2) **and a C/C++ toolchain**, since the gem compiles a native
 extension.
 
 * **Windows**: install Ruby with DevKit, e.g. `winget install
